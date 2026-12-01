@@ -1,5 +1,5 @@
 // Tiszta REST alapú végpontok
-const API_URL = 'api/index.php';
+const API_URL = '../backend/etterem/api/index.php';
 
 document.addEventListener('DOMContentLoaded', () => {
     // 1. Étlap betöltése (GET /api/etelek)
