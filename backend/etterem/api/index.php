@@ -88,7 +88,7 @@ try {
         case 'login':
             if ($method === 'POST') {
                 $email = trim($body['email'] ?? '');
-                $password = trim($body['password'] ?? '');
+                $password = (string)($body['password'] ?? ''); // a jelszót nem trim-eljük
                 $role = $body['role'] ?? 'guest';
 
                 if ($email === '' || $password === '') {
@@ -97,14 +97,50 @@ try {
                     exit;
                 }
 
-                if ($role === 'admin' && $email !== 'admin@etterem.hu') {
+                // A jelszót a tárolt hash-sel vetjük össze (password_verify)
+                $user = $repo->verifyLogin($email, $password);
+
+                // Egységes hibaüzenet, hogy ne derüljön ki, melyik adat hibás.
+                // Admin belépést csak valódi admin szerepkörű felhasználó kaphat.
+                if ($user === null || ($role === 'admin' && $user['szerepkor'] !== 'admin')) {
                     http_response_code(401);
-                    echo json_encode(['status' => 'error', 'message' => 'Hibás admin e-mail! (Demó: admin@etterem.hu)']);
+                    echo json_encode(['status' => 'error', 'message' => 'Hibás e-mail vagy jelszó!']);
                     exit;
                 }
 
-                $_SESSION['user'] = ['email' => $email, 'role' => $role];
+                session_regenerate_id(true);
+                $_SESSION['user'] = ['email' => $user['email'], 'role' => $user['szerepkor']];
                 echo json_encode(['status' => 'success', 'message' => 'Sikeres bejelentkezés!', 'user' => $_SESSION['user']]);
+            } else {
+                http_response_code(405);
+            }
+            break;
+
+        // 5. REGISZTRÁCIÓ VÉGPONT (POST /api/register) – mindig 'guest' szerepkörrel
+        case 'register':
+            if ($method === 'POST') {
+                $email = trim($body['email'] ?? '');
+                $password = (string)($body['password'] ?? '');
+
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    http_response_code(400);
+                    echo json_encode(['status' => 'error', 'message' => 'Érvénytelen e-mail cím!']);
+                    exit;
+                }
+                if (strlen($password) < 8) {
+                    http_response_code(400);
+                    echo json_encode(['status' => 'error', 'message' => 'A jelszó legalább 8 karakter legyen!']);
+                    exit;
+                }
+                if ($repo->findUserByEmail($email) !== null) {
+                    http_response_code(409);
+                    echo json_encode(['status' => 'error', 'message' => 'Ez az e-mail cím már regisztrálva van!']);
+                    exit;
+                }
+
+                $created = $repo->addUser($email, $password);
+                http_response_code(201);
+                echo json_encode(['status' => 'success', 'message' => 'Sikeres regisztráció!', 'user' => ['email' => $created['email'], 'role' => $created['szerepkor']]]);
             } else {
                 http_response_code(405);
             }

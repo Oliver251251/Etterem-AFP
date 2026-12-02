@@ -8,6 +8,16 @@ class DataRepository {
     private ?PDO $pdo = null;
     private string $storageFile = __DIR__ . '/storage.json';
 
+    // Alapértelmezett admin fiók (demó). A jelszó NEM hash-elve van a kódban, de a tárba
+    // már csak password_hash() eredménye kerül. Éles használatnál állítsd be az
+    // ETTEREM_ADMIN_PASSWORD környezeti változót, vagy cseréld le az első belépés után.
+    private const ADMIN_EMAIL = 'admin@etterem.hu';
+    private const DEFAULT_ADMIN_PASSWORD = 'admin123';
+
+    // Létező bcrypt hash, amit ismeretlen e-mailnél hasonlítunk össze, hogy a válaszidő
+    // ne árulja el, létezik-e a felhasználó.
+    private const DUMMY_HASH = '$2y$10$eD5IIEnjuU3E0O3xXx2UiOAxqJqNBeXpVO3ckxRcWZplDCElJ6F6C';
+
     public function __construct() {
         if ($this->useDatabase) {
             $dsn = 'mysql:host=localhost;dbname=etterem_db;charset=utf8mb4';
@@ -17,7 +27,24 @@ class DataRepository {
             ]);
         } else {
             $this->initJsonStorage();
+            $this->ensureJsonUsers();
         }
+    }
+
+    // Ha a storage.json még nem tartalmaz felhasználókat (pl. régi fájl), létrehozza az admint.
+    private function ensureJsonUsers(): void {
+        $data = $this->readJson();
+        if (isset($data['felhasznalok'])) {
+            return;
+        }
+        $adminPassword = getenv('ETTEREM_ADMIN_PASSWORD') ?: self::DEFAULT_ADMIN_PASSWORD;
+        $data['felhasznalok'] = [[
+            'id' => 1,
+            'email' => self::ADMIN_EMAIL,
+            'jelszo_hash' => password_hash($adminPassword, PASSWORD_DEFAULT),
+            'szerepkor' => 'admin'
+        ]];
+        $this->writeJson($data);
     }
 
     private function initJsonStorage(): void {
@@ -49,6 +76,58 @@ class DataRepository {
 
     private function writeJson(array $data): void {
         file_put_contents($this->storageFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    }
+
+    // --- FELHASZNÁLÓK (a jelszó csak hash-elve tárolódik) ---
+    // DB módhoz szükséges tábla:
+    //   CREATE TABLE felhasznalok (
+    //     id INT AUTO_INCREMENT PRIMARY KEY,
+    //     email VARCHAR(255) NOT NULL UNIQUE,
+    //     jelszo_hash VARCHAR(255) NOT NULL,
+    //     szerepkor VARCHAR(20) NOT NULL DEFAULT 'guest'
+    //   );
+    public function findUserByEmail(string $email): ?array {
+        if ($this->useDatabase) {
+            $stmt = $this->pdo->prepare("SELECT * FROM felhasznalok WHERE email = ?");
+            $stmt->execute([$email]);
+            $row = $stmt->fetch();
+            return $row ?: null;
+        }
+
+        foreach ($this->readJson()['felhasznalok'] as $u) {
+            if (strcasecmp($u['email'], $email) === 0) {
+                return $u;
+            }
+        }
+        return null;
+    }
+
+    // Új felhasználó (mindig a kapott szerepkörrel, alapból 'guest'). A hash nélküli adatot adja vissza.
+    public function addUser(string $email, string $password, string $szerepkor = 'guest'): array {
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+
+        if ($this->useDatabase) {
+            $stmt = $this->pdo->prepare("INSERT INTO felhasznalok (email, jelszo_hash, szerepkor) VALUES (?, ?, ?)");
+            $stmt->execute([$email, $hash, $szerepkor]);
+            return ['id' => (int)$this->pdo->lastInsertId(), 'email' => $email, 'szerepkor' => $szerepkor];
+        }
+
+        $data = $this->readJson();
+        $newId = count($data['felhasznalok']) > 0 ? max(array_column($data['felhasznalok'], 'id')) + 1 : 1;
+        $data['felhasznalok'][] = ['id' => $newId, 'email' => $email, 'jelszo_hash' => $hash, 'szerepkor' => $szerepkor];
+        $this->writeJson($data);
+        return ['id' => $newId, 'email' => $email, 'szerepkor' => $szerepkor];
+    }
+
+    // Sikeres belépésnél a felhasználó adatait adja vissza (hash nélkül), különben null.
+    public function verifyLogin(string $email, string $password): ?array {
+        $user = $this->findUserByEmail($email);
+        $ok = password_verify($password, $user['jelszo_hash'] ?? self::DUMMY_HASH);
+
+        if ($user === null || !$ok) {
+            return null;
+        }
+        return ['id' => (int)$user['id'], 'email' => $user['email'], 'szerepkor' => $user['szerepkor']];
     }
 
     // --- ÉTELEK ---
