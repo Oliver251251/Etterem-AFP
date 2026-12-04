@@ -146,10 +146,31 @@ try {
             }
             break;
 
-        default:
-            http_response_code(404);
-            echo json_encode(['status' => 'error', 'message' => 'Ismeretlen REST API végpont: ' . htmlspecialchars($resource)]);
+        
+
+        // 7. AI ÉTELAJÁNLÓ VÉGPONT (POST /api/ajanlo)
+        case 'ajanlo':
+            if ($method === 'POST') {
+                $igeny      = trim($body['igeny'] ?? $body['prompt'] ?? $body['message'] ?? '');
+                $allergenek = is_array($body['allergenek'] ?? null) ? $body['allergenek'] : [];
+                $maxAr      = isset($body['max_ar']) && is_numeric($body['max_ar']) ? (int)$body['max_ar'] : null;
+
+                $ajanlas = $repo->getAiAjanlas($igeny, $allergenek, $maxAr);
+
+                echo json_encode([
+                    'status' => 'success',
+                    'data'   => $ajanlas
+                ]);
+            } else {
+                http_response_code(405);
+                echo json_encode(['status' => 'error', 'message' => 'Használj POST kérést az ajánlóhoz!']);
+            }
             break;
+
+            default:
+                http_response_code(404);
+                echo json_encode(['status' => 'error', 'message' => 'Ismeretlen REST API végpont: ' . htmlspecialchars($resource)]);
+        break;
     }
 } catch (Exception $e) {
     http_response_code(500);
