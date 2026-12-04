@@ -2,7 +2,7 @@
 
 class DataRepository {
     
-    
+    private string $geminiApiKey = '';
    
     private bool $useDatabase = false; // ÁLLÍTSD TRUE-RA, HA BEKÖTÖTTED A DB-T!
     private ?PDO $pdo = null;
@@ -227,5 +227,28 @@ class DataRepository {
             'szabadAsztalok' => $data['asztalok_szama'],
             'etlaponEtelek' => count(array_filter($data['etelek'], fn($e) => $e['elerheto']))
         ];
+    }
+    ///////////////////// AI MEGHIVASA ////////////////////
+    public function getAiAjanlas(string $igeny, array $kizartAllergenek = [], ?int $maxAr = null): array {
+        $etelek = $this->getEtelek();
+
+        if (empty($etelek)) {
+            return [
+                'forras'   => 'local',
+                'uzenet'   => 'Jelenleg nincs elérhető étel az étlapon.',
+                'ajanlott' => []
+            ];
+        }
+
+        
+        if ($this->geminiApiKey !== '' && function_exists('curl_init')) {
+            $aiValasz = $this->kerdezzGeminiAit($etelek, $igeny, $kizartAllergenek, $maxAr);
+            if ($aiValasz !== null) {
+                return $aiValasz;
+            }
+        }
+
+        
+        return $this->helyiSzabalyAlapuAjanlo($etelek, $igeny, $kizartAllergenek, $maxAr);
     }
 }
