@@ -232,6 +232,9 @@ try {
             echo json_encode(['status' => 'error', 'message' => 'Ismeretlen REST API végpont: ' . htmlspecialchars($resource)]);
             break;
     }
+} catch (InvalidArgumentException $e) {
+    http_response_code(400);
+    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
 } catch (PDOException $e) {
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Adatbázis hiba: ' . $e->getMessage()]);
