@@ -130,6 +130,16 @@ class DataRepository {
         $letszam    = (int)($input['guests'] ?? $input['vendegek_szama'] ?? 2);
         $megjegyzes = trim($input['note'] ?? $input['notes'] ?? $input['megjegyzes'] ?? '');
 
+        // Dátum formátum és múltbeli dátum ellenőrzése
+        $parsedDate = DateTime::createFromFormat('Y-m-d', $datum);
+        if (!$parsedDate || $parsedDate->format('Y-m-d') !== $datum) {
+            throw new InvalidArgumentException('Érvénytelen dátumformátum! A helyes formátum: ÉÉÉÉ-HH-NN.');
+        }
+
+        if ($datum < date('Y-m-d')) {
+            throw new InvalidArgumentException('Múltbeli dátumra nem lehet asztalt foglalni!');
+        }
+
         $userStmt = $this->pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
         $userStmt->execute([$email]);
         $userId = $userStmt->fetchColumn() ?: null;
@@ -382,7 +392,7 @@ class DataRepository {
             );
 
             if ($keresoSzoveg !== '') {
-                $szavak = preg_split('/\s+/', $keresoSzeg = $keresoSzoveg);
+                $szavak = preg_split('/\s+/', $keresoSzoveg);
                 foreach ($szavak as $szo) {
                     if (mb_strlen($szo) >= 3 && str_contains($szoveg, $szo)) {
                         $pont += 10;
