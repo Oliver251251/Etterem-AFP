@@ -104,6 +104,49 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    // 7. AI Ételajánló (POST /api/ajanlo)
+    const aiForm = document.querySelector('#ai-ajanlo form');
+    if (aiForm) {
+        aiForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const igenyInput = document.getElementById('ai-igeny')?.value || '';
+            const maxArInput = document.getElementById('ai-max-ar')?.value || '';
+
+            const allergenek = Array.from(
+                aiForm.querySelectorAll('input[name="allergen"]:checked')
+            ).map(cb => cb.value);
+
+            const resultBox = document.getElementById('ai-eredmeny');
+            if (resultBox) {
+                resultBox.innerHTML = '<p>Ajánlat készítése...</p>';
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/ajanlo`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        igeny: igenyInput,
+                        allergenek: allergenek,
+                        max_ar: maxArInput ? Number(maxArInput) : null
+                    })
+                });
+
+                const json = await res.json();
+                if (!res.ok) {
+                    if (resultBox) resultBox.innerHTML = `<p class="error">${json.message}</p>`;
+                    return;
+                }
+
+                renderAiRecommendations(json.data, resultBox);
+            } catch (err) {
+                console.error('Hiba az AI ajánló lekérésekor:', err);
+                if (resultBox) resultBox.innerHTML = '<p class="error">Nem sikerült elérni az ajánlót.</p>';
+            }
+        });
+    }
 });
 
 async function loadMenu(container) {
@@ -169,7 +212,7 @@ async function loadAdminDashboard() {
                 <td><span class="status ${statusClass}">${f.allapot}</span></td>
                 <td>
                     ${confirmed
-                        ? `<button type="button" class="small-btn" onclick="alert('E-mail: ${f.email}\nAsztal: ${f.asztal_tipus}\nMegjegyzés: ${f.megjegyzes || '-'}')">Részletek</button>`
+                        ? `<button type="button" class="small-btn" onclick="alert('E-mail: ${f.email}\\nAsztal: ${f.asztal_tipus}\\nMegjegyzés: ${f.megjegyzes || '-'}')">Részletek</button>`
                         : `<button type="button" class="small-btn" onclick="approveBooking(${f.id})">Jóváhagyás</button>`
                     }
                 </td>
@@ -190,3 +233,36 @@ window.approveBooking = async function(id) {
     });
     if (res.ok) loadAdminDashboard();
 };
+
+// AI ajánlott ételek kirajzolása
+function renderAiRecommendations(data, container) {
+    if (!container || !data) return;
+
+    const katMap = { eloetel: 'Előétel', foetel: 'Főétel', desszert: 'Desszert', ital: 'Ital' };
+    const iconMap = { eloetel: '🥗', foetel: '🍝', desszert: '🍰', ital: '🍸' };
+    const etelek = data.ajanlott || [];
+
+    let cardsHtml = '';
+    etelek.forEach(etel => {
+        cardsHtml += `
+            <article class="menu-card">
+                <div class="food-icon">${iconMap[etel.kategoria] || '🍽️'}</div>
+                <div class="menu-info">
+                    <span class="category">${katMap[etel.kategoria] || etel.kategoria}</span>
+                    <h3>${etel.nev}</h3>
+                    <p>${etel.leiras || ''}</p>
+                    <strong>${Number(etel.ar).toLocaleString('hu-HU')} Ft</strong>
+                </div>
+            </article>
+        `;
+    });
+
+    container.innerHTML = `
+        <div class="ai-message">
+            <p>${data.uzenet}</p>
+        </div>
+        <div class="menu-grid">
+            ${cardsHtml}
+        </div>
+    `;
+}
