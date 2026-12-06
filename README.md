@@ -54,10 +54,8 @@ Etterem-AFP/
 ├── index.html                 				# Főoldal (bemutatkozás, kiemelt fogások, AI segítő belépési pont)
 ├── admin.html                 				# Admin felület tulajdonosoknak az étlap módosítására, új ételek felvitelére
 ├── api/
-│   ├── script.js              				# A frontendel való kommunikáció
 │   ├── DataRepositroy.php     				# Az adatbázishoz való csatlakozás
 │   ├── index.php        	   				# API végpontok
-│   ├── storage.json 		   				# Statikus adatok tárolása
 ├── documents/
 │   ├── Rednszerterv.docx      				# A program rendszerterve .docx kiterjesztésben
 │   ├── Rednszerterv.md        				# A program rendszerterve .md kiterjesztésben
@@ -65,7 +63,7 @@ Etterem-AFP/
 │   └── FunkcionálisSpecifikacio.md     	# A program funkcionális specifikációi .md kiterjesztésben
 ├── testing/
 │	├── EtteremBugriport.docx				# A program bugriportjai .docx formátumban
-│	├── EtteremTesztelésiJegyzokonyv.docx	# A program tesztelési jeygzőkönyve .docx formátumban.
+│	└── EtteremTesztelésiJegyzokonyv.docx	# A program tesztelési jeygzőkönyve .docx formátumban.
 │
 └── assets/
     ├── css/                   			# Egyedi stíluslapok
@@ -89,13 +87,21 @@ A `restaurant_db` adatbázis **6 relációs táblából** épül fel, szigorú i
 
 ## 🔌 Belső API végpontok
 
+Minden kérés a központi `/api/index.php` REST routeren keresztül fut, és a `DataRepository` rétegen keresztül JSON formátumban kommunikál:
+
 | Metódus és végpont | Bemenet | Kimenet | Leírás |
 | :--- | :--- | :--- | :--- |
-| `POST /api/login.php` | `{email, password}` | `{success, role}` | Lekéri a felhasználó egyedi `password_salt` és `password_hash` értékeit, majd ellenőrzi a belépést. |
-| `POST /api/ai_recommend.php` | `{restrictions, prompt}` | `{menu, explanation}` | SQL szinten kiszűri a tiltott allergéneket, átadja az elérhető étlapot az LLM-nek, és visszaadja az ajánlott menüt. |
-| `GET /api/filter_menu.php` | `?exclude_allergens=...&diet=...` | `{dishes: [...]}` | Dinamikusan szűri az elérhető ételeket allergének és diétás címkék alapján. |
-| `POST /api/check_availability.php` | `{date, time, guests}` | `{available, remaining_seats}` | Kiszámítja az adott idősáv szabad kapacitását. |
-| `POST /api/book_table.php` | Foglalási adatok (JSON/FormData) | `{success, reservation_id}` | Újraellenőrzi a kapacitást és `pending` státusszal menti a foglalást. |
+| `GET /api/etelek` | — | `{status, data: [...]}` | Lekéri az elérhető étlap tételeit (`getEtelek()`). |
+| `POST /api/etelek` | `{food_name \| nev, ...}` | `{status, message, data}` | Validálja az étel nevét, majd rögzíti az új fogást az adatbázisban (`addEtel()`). |
+| `GET /api/foglalasok` | — | `{status, data: [...]}` | Listázza a rögzített asztalfoglalásokat (`getFoglalasok()`). |
+| `POST /api/foglalasok` | `{guest_name, email, date, time, ...}` | `{status, message, data}` | Ellenőrzi a kötelező mezőket, majd rögzíti a foglalást (`addFoglalas()`). |
+| `PATCH /api/foglalasok/{id}` | `{allapot}` | `{status, message}` | Az URI-ból kinyert `{id}` alapján frissíti a foglalás státuszát (`updateFoglalasStatus()`, alapértelmezett: `'Visszaigazolva'`). |
+| `GET /api/statisztikak` | — | `{status, data: {...}}` | Lekéri az éttermi rendszer összesített statisztikai mutatóit (`getStatisztikak()`). |
+| `POST /api/login` | `{email, password, role?}` | `{status, message, user: {email, role}}` | Ellenőrzi a belépést (`verifyLogin()` / `password_verify`), admin kérésnél ellenőrzi az `'admin'` szerepkört, és megújítja a munkamenetet (`session_regenerate_id(true)`). |
+| `POST /api/register` | `{email, password}` | `{status, message, user: {email, role}}` | Validálja az e-mail címet és a min. 8 karakteres jelszót, majd létrehozza a fiókot mindig `'guest'` szerepkörrel (`addUser()`). |
+| `POST /api/ajanlo` | `{igeny \| prompt \| message, allergenek?, max_ar?}` | `{status, data}` | Feldolgozza a szöveges igényt, a tiltott allergéneket és a max. árat, majd visszaadja az AI menüajánlást (`getAiAjanlas()`). |
+
+---
 
 ---
 
