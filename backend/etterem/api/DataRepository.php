@@ -2,233 +2,258 @@
 
 class DataRepository {
     
+    // ADATBÁZIS CSATLAKOZÁSI ADATOK 
+    private string $dbHost = '127.0.0.1';
+    private string $dbName = 'restaurant_db';
+    private string $dbUser = 'root';
+    private string $dbPass = '';
+
+    // INGYENES GOOGLE GEMINI API KULCS (https://aistudio.google.com/apikey)
     private string $geminiApiKey = '';
-   
-    private bool $useDatabase = false; // ÁLLÍTSD TRUE-RA, HA BEKÖTÖTTED A DB-T!
-    private ?PDO $pdo = null;
-    private string $storageFile = __DIR__ . '/storage.json';
 
-    // Alapértelmezett admin fiók (demó). A jelszó NEM hash-elve van a kódban, de a tárba
-    // már csak password_hash() eredménye kerül. Éles használatnál állítsd be az
-    // ETTEREM_ADMIN_PASSWORD környezeti változót, vagy cseréld le az első belépés után.
-    private const ADMIN_EMAIL = 'admin@etterem.hu';
-    private const DEFAULT_ADMIN_PASSWORD = 'admin123';
+    private int $osszesAsztal = 20;
 
-    // Létező bcrypt hash, amit ismeretlen e-mailnél hasonlítunk össze, hogy a válaszidő
-    // ne árulja el, létezik-e a felhasználó.
-    private const DUMMY_HASH = '$2y$10$eD5IIEnjuU3E0O3xXx2UiOAxqJqNBeXpVO3ckxRcWZplDCElJ6F6C';
+    private PDO $pdo;
 
     public function __construct() {
-        if ($this->useDatabase) {
-            $dsn = 'mysql:host=localhost;dbname=etterem_db;charset=utf8mb4';
-            $this->pdo = new PDO($dsn, 'root', '', [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            ]);
-        } else {
-            $this->initJsonStorage();
-            $this->ensureJsonUsers();
-        }
+        $dsn = "mysql:host={$this->dbHost};dbname={$this->dbName};charset=utf8mb4";
+        $this->pdo = new PDO($dsn, $this->dbUser, $this->dbPass, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
     }
 
-    // Ha a storage.json még nem tartalmaz felhasználókat (pl. régi fájl), létrehozza az admint.
-    private function ensureJsonUsers(): void {
-        $data = $this->readJson();
-        if (isset($data['felhasznalok'])) {
-            return;
-        }
-        $adminPassword = getenv('ETTEREM_ADMIN_PASSWORD') ?: self::DEFAULT_ADMIN_PASSWORD;
-        $data['felhasznalok'] = [[
-            'id' => 1,
-            'email' => self::ADMIN_EMAIL,
-            'jelszo_hash' => password_hash($adminPassword, PASSWORD_DEFAULT),
-            'szerepkor' => 'admin'
-        ]];
-        $this->writeJson($data);
-    }
-
-    private function initJsonStorage(): void {
-        if (!file_exists($this->storageFile)) {
-            $initialData = [
-                'etelek' => [
-                    ['id' => 1, 'nev' => 'Bolognai', 'kategoria' => 'foetel', 'ar' => 3490, 'leiras' => 'étel leírása ._.', 'elerheto' => true],
-                    ['id' => 2, 'nev' => 'Grillezett marhaszelet', 'kategoria' => 'foetel', 'ar' => 5990, 'leiras' => 'étel leírása 2', 'elerheto' => true],
-                    ['id' => 3, 'nev' => 'Friss saláta', 'kategoria' => 'eloetel', 'ar' => 2490, 'leiras' => 'mcdonalds hamburger alapanyagok', 'elerheto' => true],
-                    ['id' => 4, 'nev' => 'Eper torta', 'kategoria' => 'desszert', 'ar' => 1690, 'leiras' => 'Fincsi süti', 'elerheto' => true],
-                    ['id' => 5, 'nev' => 'Pia', 'kategoria' => 'ital', 'ar' => 600, 'leiras' => 'jó sok lesz', 'elerheto' => true],
-                    ['id' => 6, 'nev' => 'Leves', 'kategoria' => 'eloetel', 'ar' => 2750, 'leiras' => 'példa a másik designra', 'elerheto' => true]
-                ],
-                'foglalasok' => [
-                    ['id' => 1, 'vendeg_nev' => 'Kovács Ádám', 'email' => 'adam@email.hu', 'datum' => '2026-10-22', 'idopont' => '18:00', 'vendegek_szama' => 2, 'asztal_tipus' => 'normal', 'megjegyzes' => '', 'allapot' => 'Függőben'],
-                    ['id' => 2, 'vendeg_nev' => 'Király Sándor', 'email' => 'sandor@email.hu', 'datum' => '2026-10-22', 'idopont' => '19:00', 'vendegek_szama' => 4, 'asztal_tipus' => 'window', 'megjegyzes' => '', 'allapot' => 'Visszaigazolva'],
-                    ['id' => 3, 'vendeg_nev' => 'Koczka Ferenc', 'email' => 'ferenc@email.hu', 'datum' => '2026-10-23', 'idopont' => '13:00', 'vendegek_szama' => 3, 'asztal_tipus' => 'normal', 'megjegyzes' => '', 'allapot' => 'Függőben']
-                ],
-                'idosavok' => ['12:00', '13:00', '14:00', '18:00', '19:00', '20:00'],
-                'asztalok_szama' => 8
-            ];
-            file_put_contents($this->storageFile, json_encode($initialData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-        }
-    }
-
-    private function readJson(): array {
-        return json_decode(file_get_contents($this->storageFile), true);
-    }
-
-    private function writeJson(array $data): void {
-        file_put_contents($this->storageFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-    }
-
-    // --- FELHASZNÁLÓK (a jelszó csak hash-elve tárolódik) ---
-    // DB módhoz szükséges tábla:
-    //   CREATE TABLE felhasznalok (
-    //     id INT AUTO_INCREMENT PRIMARY KEY,
-    //     email VARCHAR(255) NOT NULL UNIQUE,
-    //     jelszo_hash VARCHAR(255) NOT NULL,
-    //     szerepkor VARCHAR(20) NOT NULL DEFAULT 'guest'
-    //   );
-    public function findUserByEmail(string $email): ?array {
-        if ($this->useDatabase) {
-            $stmt = $this->pdo->prepare("SELECT * FROM felhasznalok WHERE email = ?");
-            $stmt->execute([$email]);
-            $row = $stmt->fetch();
-            return $row ?: null;
-        }
-
-        foreach ($this->readJson()['felhasznalok'] as $u) {
-            if (strcasecmp($u['email'], $email) === 0) {
-                return $u;
-            }
-        }
-        return null;
-    }
-
-    // Új felhasználó (mindig a kapott szerepkörrel, alapból 'guest'). A hash nélküli adatot adja vissza.
-    public function addUser(string $email, string $password, string $szerepkor = 'guest'): array {
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-
-        if ($this->useDatabase) {
-            $stmt = $this->pdo->prepare("INSERT INTO felhasznalok (email, jelszo_hash, szerepkor) VALUES (?, ?, ?)");
-            $stmt->execute([$email, $hash, $szerepkor]);
-            return ['id' => (int)$this->pdo->lastInsertId(), 'email' => $email, 'szerepkor' => $szerepkor];
-        }
-
-        $data = $this->readJson();
-        $newId = count($data['felhasznalok']) > 0 ? max(array_column($data['felhasznalok'], 'id')) + 1 : 1;
-        $data['felhasznalok'][] = ['id' => $newId, 'email' => $email, 'jelszo_hash' => $hash, 'szerepkor' => $szerepkor];
-        $this->writeJson($data);
-        return ['id' => $newId, 'email' => $email, 'szerepkor' => $szerepkor];
-    }
-
-    // Sikeres belépésnél a felhasználó adatait adja vissza (hash nélkül), különben null.
-    public function verifyLogin(string $email, string $password): ?array {
-        $user = $this->findUserByEmail($email);
-        $ok = password_verify($password, $user['jelszo_hash'] ?? self::DUMMY_HASH);
-
-        if ($user === null || !$ok) {
-            return null;
-        }
-        return ['id' => (int)$user['id'], 'email' => $user['email'], 'szerepkor' => $user['szerepkor']];
-    }
-
-    // --- ÉTELEK ---
+    // 1. ÉTELEK 
     public function getEtelek(): array {
-        if ($this->useDatabase) {
-            return $this->pdo->query("SELECT * FROM etelek WHERE elerheto = 1")->fetchAll();
-        }
-        $data = $this->readJson();
-        return array_values(array_filter($data['etelek'], fn($e) => $e['elerheto']));
+        $sql = "SELECT 
+                    d.id,
+                    d.name AS nev,
+                    c.name AS kategoria,
+                    d.category_id,
+                    CAST(d.price AS UNSIGNED) AS ar,
+                    d.description AS leiras,
+                    d.image_url AS kep_url,
+                    d.dietary_tags AS dietas_cimkek,
+                    d.is_available AS elerheto,
+                    GROUP_CONCAT(a.code SEPARATOR ', ') AS allergenek
+                FROM dishes d
+                INNER JOIN categories c ON d.category_id = c.id
+                LEFT JOIN dish_allergens da ON d.id = da.dish_id
+                LEFT JOIN allergens a ON da.allergen_id = a.id
+                WHERE d.is_available = 1
+                GROUP BY d.id
+                ORDER BY c.sort_order ASC, d.id ASC";
+        return $this->pdo->query($sql)->fetchAll();
+    }
+
+    public function getKategoriak(): array {
+        return $this->pdo->query("SELECT id, name AS nev, sort_order FROM categories ORDER BY sort_order ASC")->fetchAll();
     }
 
     public function addEtel(array $input): array {
-        $nev = trim($input['food_name'] ?? $input['nev'] ?? '');
-        $kategoria = trim($input['category'] ?? $input['kategoria'] ?? '');
-        $ar = (int)($input['price'] ?? $input['ar'] ?? 0);
-        $leiras = trim($input['description'] ?? $input['leiras'] ?? '');
-        $elerheto = isset($input['available']) ? (bool)$input['available'] : true;
+        $nev         = trim($input['food_name'] ?? $input['nev'] ?? '');
+        $kategoria   = trim($input['category'] ?? $input['kategoria'] ?? 'Főételek');
+        $ar          = (float)($input['price'] ?? $input['ar'] ?? 0);
+        $leiras      = trim($input['description'] ?? $input['leiras'] ?? '');
+        $imageUrl    = trim($input['image_url'] ?? '') ?: null;
+        $dietaryTags = trim($input['dietary_tags'] ?? '') ?: null;
+        $elerheto    = isset($input['available']) ? (bool)$input['available'] : true;
 
-        if ($this->useDatabase) {
-            $stmt = $this->pdo->prepare("INSERT INTO etelek (nev, kategoria, ar, leiras, elerheto) VALUES (?, ?, ?, ?, ?)");
-            $stmt->execute([$nev, $kategoria, $ar, $leiras, $elerheto ? 1 : 0]);
-            return ['id' => (int)$this->pdo->lastInsertId(), 'nev' => $nev, 'kategoria' => $kategoria, 'ar' => $ar, 'leiras' => $leiras, 'elerheto' => $elerheto];
-        }
+        $categoryId = $this->resolveCategoryId($kategoria);
 
-        $data = $this->readJson();
-        $newId = count($data['etelek']) > 0 ? max(array_column($data['etelek'], 'id')) + 1 : 1;
-        $ujEtel = ['id' => $newId, 'nev' => $nev, 'kategoria' => $kategoria, 'ar' => $ar, 'leiras' => $leiras, 'elerheto' => $elerheto];
-        $data['etelek'][] = $ujEtel;
-        $this->writeJson($data);
-        return $ujEtel;
+        $stmt = $this->pdo->prepare("
+            INSERT INTO dishes (category_id, name, description, price, image_url, dietary_tags, is_available) 
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([$categoryId, $nev, $leiras, $ar, $imageUrl, $dietaryTags, $elerheto ? 1 : 0]);
+
+        return [
+            'id'          => (int)$this->pdo->lastInsertId(),
+            'category_id' => $categoryId,
+            'nev'         => $nev,
+            'kategoria'   => $kategoria,
+            'ar'          => (int)$ar,
+            'leiras'      => $leiras,
+            'elerheto'    => $elerheto,
+        ];
     }
 
-    // --- FOGLALÁSOK ---
-    public function getFoglalasok(): array {
-        if ($this->useDatabase) {
-            return $this->pdo->query("SELECT * FROM foglalasok ORDER BY datum DESC, idopont ASC")->fetchAll();
+    private function resolveCategoryId(string|int $categoryInput): int {
+        if (is_numeric($categoryInput)) {
+            return (int)$categoryInput;
         }
-        return $this->readJson()['foglalasok'];
+
+        $stmt = $this->pdo->prepare("SELECT id FROM categories WHERE name = ? LIMIT 1");
+        $stmt->execute([$categoryInput]);
+        $existingId = $stmt->fetchColumn();
+
+        if ($existingId) {
+            return (int)$existingId;
+        }
+
+        $maxOrder = (int)$this->pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM categories")->fetchColumn();
+        $insert = $this->pdo->prepare("INSERT INTO categories (name, sort_order) VALUES (?, ?)");
+        $insert->execute([$categoryInput, $maxOrder + 1]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    // 2. FOGLALÁSOK 
+    public function getFoglalasok(): array {
+        $sql = "SELECT 
+                    id,
+                    user_id,
+                    guest_name AS vendeg_nev,
+                    guest_email AS email,
+                    guest_phone AS telefon,
+                    reservation_date AS datum,
+                    TIME_FORMAT(reservation_time, '%H:%i') AS idopont,
+                    guests_count AS vendegek_szama,
+                    notes AS megjegyzes,
+                    CASE status
+                        WHEN 'pending'   THEN 'Függőben'
+                        WHEN 'confirmed' THEN 'Visszaigazolva'
+                        WHEN 'cancelled' THEN 'Lemondva'
+                        ELSE status
+                    END AS allapot,
+                    status AS status_raw
+                FROM reservations 
+                ORDER BY reservation_date DESC, reservation_time ASC";
+        return $this->pdo->query($sql)->fetchAll();
     }
 
     public function addFoglalas(array $input): array {
-        $uj = [
-            'vendeg_nev' => trim($input['guest_name'] ?? ''),
-            'email' => trim($input['email'] ?? ''),
-            'datum' => trim($input['date'] ?? ''),
-            'idopont' => trim($input['time'] ?? ''),
-            'vendegek_szama' => (int)($input['guests'] ?? 2),
-            'asztal_tipus' => trim($input['table_type'] ?? 'normal'),
-            'megjegyzes' => trim($input['note'] ?? ''),
-            'allapot' => 'Függőben'
+        $vendegNev  = trim($input['guest_name'] ?? $input['vendeg_nev'] ?? '');
+        $email      = trim($input['email'] ?? $input['guest_email'] ?? '');
+        $telefon    = trim($input['phone'] ?? $input['guest_phone'] ?? $input['telefon'] ?? 'Nincs megadva');
+        $datum      = trim($input['date'] ?? $input['datum'] ?? '');
+        $idopont    = trim($input['time'] ?? $input['idopont'] ?? '');
+        $letszam    = (int)($input['guests'] ?? $input['vendegek_szama'] ?? 2);
+        $megjegyzes = trim($input['note'] ?? $input['notes'] ?? $input['megjegyzes'] ?? '');
+
+        $userStmt = $this->pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $userStmt->execute([$email]);
+        $userId = $userStmt->fetchColumn() ?: null;
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO reservations 
+                (user_id, guest_name, guest_email, guest_phone, reservation_date, reservation_time, guests_count, notes, status) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        ");
+        $stmt->execute([$userId, $vendegNev, $email, $telefon, $datum, $idopont, $letszam, $megjegyzes ?: null]);
+
+        return [
+            'id'             => (int)$this->pdo->lastInsertId(),
+            'user_id'        => $userId ? (int)$userId : null,
+            'vendeg_nev'     => $vendegNev,
+            'email'          => $email,
+            'telefon'        => $telefon,
+            'datum'          => $datum,
+            'idopont'        => $idopont,
+            'vendegek_szama' => $letszam,
+            'megjegyzes'     => $megjegyzes,
+            'allapot'        => 'Függőben',
         ];
-
-        if ($this->useDatabase) {
-            $stmt = $this->pdo->prepare("INSERT INTO foglalasok (vendeg_nev, email, datum, idopont, vendegek_szama, asztal_tipus, megjegyzes, allapot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute(array_values($uj));
-            $uj['id'] = (int)$this->pdo->lastInsertId();
-            return $uj;
-        }
-
-        $data = $this->readJson();
-        $uj['id'] = count($data['foglalasok']) > 0 ? max(array_column($data['foglalasok'], 'id')) + 1 : 1;
-        $data['foglalasok'][] = $uj;
-        $this->writeJson($data);
-        return $uj;
     }
 
     public function updateFoglalasStatus(int $id, string $allapot): bool {
-        if ($this->useDatabase) {
-            $stmt = $this->pdo->prepare("UPDATE foglalasok SET allapot = ? WHERE id = ?");
-            return $stmt->execute([$allapot, $id]);
-        }
+        $enumStatus = match (mb_strtolower(trim($allapot))) {
+            'visszaigazolva', 'confirmed' => 'confirmed',
+            'lemondva', 'elutasítva', 'cancelled' => 'cancelled',
+            default => 'pending',
+        };
 
-        $data = $this->readJson();
-        foreach ($data['foglalasok'] as &$f) {
-            if ($f['id'] === $id) {
-                $f['allapot'] = $allapot;
-                $this->writeJson($data);
-                return true;
-            }
+        $stmt = $this->pdo->prepare("UPDATE reservations SET status = ? WHERE id = ?");
+        $stmt->execute([$enumStatus, $id]);
+
+        if ($stmt->rowCount() > 0) {
+            return true;
         }
-        return false;
+        $check = $this->pdo->prepare("SELECT 1 FROM reservations WHERE id = ?");
+        $check->execute([$id]);
+        return (bool)$check->fetchColumn();
     }
 
-    // --- STATISZTIKÁK ---
-    public function getStatisztikak(): array {
-        if ($this->useDatabase) {
-            return [
-                'maiFoglalasok' => (int)$this->pdo->query("SELECT COUNT(*) FROM foglalasok")->fetchColumn(),
-                'szabadAsztalok' => (int)$this->pdo->query("SELECT COUNT(*) FROM asztalok")->fetchColumn(),
-                'etlaponEtelek' => (int)$this->pdo->query("SELECT COUNT(*) FROM etelek WHERE elerheto = 1")->fetchColumn()
-            ];
+    // 3. FELHASZNÁLÓ REGISZTRÁCIÓ ÉS HITELESÍTÉS 
+    public function registerUser(string $name, string $email, string $plainPassword, ?string $phone = null): array {
+        $check = $this->pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $check->execute([$email]);
+        if ($check->fetchColumn()) {
+            throw new RuntimeException('Ez az e-mail cím már regisztrálva van!');
         }
 
-        $data = $this->readJson();
+        $passwordHash = password_hash($plainPassword, PASSWORD_DEFAULT);
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO users (name, email, password_hash, password_salt, phone, role) 
+            VALUES (?, ?, ?, '', ?, 1)
+        ");
+        $stmt->execute([$name, $email, $passwordHash, $phone]);
+
         return [
-            'maiFoglalasok' => count($data['foglalasok']),
-            'szabadAsztalok' => $data['asztalok_szama'],
-            'etlaponEtelek' => count(array_filter($data['etelek'], fn($e) => $e['elerheto']))
+            'id'         => (int)$this->pdo->lastInsertId(),
+            'name'       => $name,
+            'email'      => $email,
+            'phone'      => $phone,
+            'role'       => 'guest',
+            'role_level' => 1,
         ];
     }
-    ///////////////////// AI MEGHIVASA ////////////////////
+
+    public function authenticateUser(string $email, string $password): ?array {
+        $stmt = $this->pdo->prepare("
+            SELECT id, name, email, password_hash, phone, role 
+            FROM users 
+            WHERE email = ? 
+            LIMIT 1
+        ");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if (!$user || !password_verify($password, $user['password_hash'])) {
+            return null;
+        }
+
+        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+            $newHash = password_hash($password, PASSWORD_DEFAULT);
+            $update = $this->pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
+            $update->execute([$newHash, $user['id']]);
+        }
+
+        $roleName = ((int)$user['role'] === 7) ? 'admin' : 'guest';
+
+        return [
+            'id'         => (int)$user['id'],
+            'name'       => $user['name'],
+            'email'      => $user['email'],
+            'phone'      => $user['phone'],
+            'role'       => $roleName,
+            'role_level' => (int)$user['role'],
+        ];
+    }
+
+    // 4. STATISZTIKÁK
+    public function getStatisztikak(): array {
+        $maiFoglalasok = (int)$this->pdo->query("
+            SELECT COUNT(*) FROM reservations 
+            WHERE reservation_date = CURDATE() AND status != 'cancelled'
+        ")->fetchColumn();
+
+        $osszesAktivFoglalas = (int)$this->pdo->query("
+            SELECT COUNT(*) FROM reservations WHERE status != 'cancelled'
+        ")->fetchColumn();
+
+        $etlaponEtelek = (int)$this->pdo->query("
+            SELECT COUNT(*) FROM dishes WHERE is_available = 1
+        ")->fetchColumn();
+
+        return [
+            'maiFoglalasok'   => $maiFoglalasok > 0 ? $maiFoglalasok : $osszesAktivFoglalas,
+            'szabadAsztalok'  => max(0, $this->osszesAsztal - $maiFoglalasok),
+            'etlaponEtelek'   => $etlaponEtelek,
+        ];
+    }
+
+    // 5. AI ÉTELAJÁNLÓ (Ingyenes Google Gemini API + beépített helyi tartalék)
     public function getAiAjanlas(string $igeny, array $kizartAllergenek = [], ?int $maxAr = null): array {
         $etelek = $this->getEtelek();
 
@@ -240,7 +265,6 @@ class DataRepository {
             ];
         }
 
-        
         if ($this->geminiApiKey !== '' && function_exists('curl_init')) {
             $aiValasz = $this->kerdezzGeminiAit($etelek, $igeny, $kizartAllergenek, $maxAr);
             if ($aiValasz !== null) {
@@ -248,7 +272,137 @@ class DataRepository {
             }
         }
 
-        
         return $this->helyiSzabalyAlapuAjanlo($etelek, $igeny, $kizartAllergenek, $maxAr);
+    }
+
+    private function kerdezzGeminiAit(array $etelek, string $igeny, array $kizartAllergenek, ?int $maxAr): ?array {
+        $etlapLista = [];
+        foreach ($etelek as $etel) {
+            $etlapLista[] = [
+                'id'            => (int)$etel['id'],
+                'nev'           => $etel['nev'],
+                'kategoria'     => $etel['kategoria'],
+                'ar'            => (int)$etel['ar'],
+                'leiras'        => $etel['leiras'] ?? '',
+                'dietas_cimkek' => $etel['dietas_cimkek'] ?? '',
+                'allergenek'    => $etel['allergenek'] ?? 'nincs'
+            ];
+        }
+
+        $feltetelek = "Vendég kérése: " . ($igeny !== '' ? $igeny : 'Általános ajánlás az étlapról');
+        if (!empty($kizartAllergenek)) {
+            $feltetelek .= "\nKerülendő allergének: " . implode(', ', $kizartAllergenek);
+        }
+        if ($maxAr !== null && $maxAr > 0) {
+            $feltetelek .= "\nMaximális ár ételenként: {$maxAr} Ft";
+        }
+
+        $prompt = "Te egy magyar étterem kedves, szakértő digitális pincére vagy. "
+                . "Csak az alábbi étlapról választhatsz 1-3 ételt a vendég kérése alapján. "
+                . "Szigorúan zárd ki azokat az ételeket, amelyek tartalmazzák a kerülendő allergéneket vagy túllépik a max árat.\n\n"
+                . "{$feltetelek}\n\n"
+                . "Étlap JSON:\n" . json_encode($etlapLista, JSON_UNESCAPED_UNICODE) . "\n\n"
+                . "Válaszolj KIZÁRÓLAG érvényes JSON formátumban az alábbi szerkezettel (markdown nélkül):\n"
+                . '{"uzenet": "Barátságos magyar nyelvű ajánló szöveg", "ajanlott_ids": [1, 2]}';
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" . urlencode($this->geminiApiKey);
+
+        $payload = json_encode([
+            'contents' => [
+                ['parts' => [['text' => $prompt]]]
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature'      => 0.4
+            ]
+        ]);
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS     => $payload,
+            CURLOPT_TIMEOUT        => 12
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode !== 200 || !$response) {
+            return null;
+        }
+
+        $decoded = json_decode($response, true);
+        $rawText = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        $aiJson  = json_decode(trim($rawText), true);
+
+        if (!is_array($aiJson) || empty($aiJson['uzenet'])) {
+            return null;
+        }
+
+        $ajanlottIds = array_map('intval', $aiJson['ajanlott_ids'] ?? []);
+        $ajanlottEtelek = array_values(array_filter($etelek, fn($e) => in_array((int)$e['id'], $ajanlottIds, true)));
+
+        return [
+            'forras'   => 'gemini-ai',
+            'uzenet'   => $aiJson['uzenet'],
+            'ajanlott' => $ajanlottEtelek
+        ];
+    }
+
+    private function helyiSzabalyAlapuAjanlo(array $etelek, string $igeny, array $kizartAllergenek, ?int $maxAr): array {
+        $keresoSzoveg = mb_strtolower(trim($igeny));
+        $kizartLower  = array_map(fn($a) => mb_strtolower(trim($a)), $kizartAllergenek);
+
+        $szurt = array_filter($etelek, function ($etel) use ($kizartLower, $maxAr) {
+            if ($maxAr !== null && $maxAr > 0 && (int)$etel['ar'] > $maxAr) {
+                return false;
+            }
+            if (!empty($kizartLower) && !empty($etel['allergenek'])) {
+                $etelAllergenek = array_map(fn($x) => mb_strtolower(trim($x)), explode(',', $etel['allergenek']));
+                foreach ($kizartLower as $tiltott) {
+                    if ($tiltott !== '' && in_array($tiltott, $etelAllergenek, true)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        });
+
+        $pontozott = [];
+        foreach ($szurt as $etel) {
+            $pont = 0;
+            $szoveg = mb_strtolower(
+                ($etel['nev'] ?? '') . ' ' .
+                ($etel['kategoria'] ?? '') . ' ' .
+                ($etel['leiras'] ?? '') . ' ' .
+                ($etel['dietas_cimkek'] ?? '')
+            );
+
+            if ($keresoSzoveg !== '') {
+                $szavak = preg_split('/\s+/', $keresoSzeg = $keresoSzoveg);
+                foreach ($szavak as $szo) {
+                    if (mb_strlen($szo) >= 3 && str_contains($szoveg, $szo)) {
+                        $pont += 10;
+                    }
+                }
+            }
+            $pontozott[] = ['etel' => $etel, 'pont' => $pont];
+        }
+
+        usort($pontozott, fn($a, $b) => $b['pont'] <=> $a['pont']);
+        $topEtelek = array_map(fn($item) => $item['etel'], array_slice($pontozott, 0, 3));
+
+        $uzenet = empty($topEtelek)
+            ? 'Sajnos a megadott szűrőknek megfelelő ételt nem találtunk az étlapon.'
+            : 'Az igényeid alapján ezeket az ételeket ajánljuk az étlapunkról:';
+
+        return [
+            'forras'   => 'local-smart',
+            'uzenet'   => $uzenet,
+            'ajanlott' => $topEtelek
+        ];
     }
 }
