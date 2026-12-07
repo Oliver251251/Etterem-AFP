@@ -140,6 +140,20 @@ class DataRepository {
             throw new InvalidArgumentException('Múltbeli dátumra nem lehet asztalt foglalni!');
         }
 
+        // Szabad asztalkapacitás ellenőrzése az adott dátumra és idősávra
+        $kapacitasStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM reservations 
+            WHERE reservation_date = ? 
+              AND TIME_FORMAT(reservation_time, '%H:%i') = TIME_FORMAT(?, '%H:%i')
+              AND status != 'cancelled'
+        ");
+        $kapacitasStmt->execute([$datum, $idopont]);
+        $foglaltAsztalok = (int)$kapacitasStmt->fetchColumn();
+
+        if ($foglaltAsztalok >= $this->osszesAsztal) {
+            throw new InvalidArgumentException('Sajnos erre a dátumra és időpontra már minden asztalunk foglalt!');
+        }
+
         $userStmt = $this->pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
         $userStmt->execute([$email]);
         $userId = $userStmt->fetchColumn() ?: null;
