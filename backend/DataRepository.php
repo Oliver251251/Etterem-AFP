@@ -155,7 +155,7 @@ class DataRepository {
         $letszam    = (int)($input['guests'] ?? $input['vendegek_szama'] ?? 2);
         $megjegyzes = trim($input['note'] ?? $input['notes'] ?? $input['megjegyzes'] ?? '');
 
-        // Dátum formátum és múltbeli dátum ellenőrzése
+        // Dátum formátum és múltbeli dátum ellenőrzése, csak a jövőbeli dátumokra engedélyezett foglalás
         $parsedDate = DateTime::createFromFormat('Y-m-d', $datum);
         if (!$parsedDate || $parsedDate->format('Y-m-d') !== $datum) {
             throw new InvalidArgumentException('Érvénytelen dátumformátum! A helyes formátum: ÉÉÉÉ-HH-NN.');
@@ -165,7 +165,7 @@ class DataRepository {
             throw new InvalidArgumentException('Múltbeli dátumra nem lehet asztalt foglalni!');
         }
 
-        // Szabad asztalkapacitás ellenőrzése az adott dátumra és idősávra
+        // Szabad asztalkapacitás ellenőrzése 
         $kapacitasStmt = $this->pdo->prepare("
             SELECT COUNT(*) FROM reservations 
             WHERE reservation_date = ? 
@@ -302,7 +302,7 @@ class DataRepository {
         ];
     }
 
-    // 5. AI ÉTELAJÁNLÓ (Ingyenes Google Gemini API + beépített helyi tartalék)
+    // 5. AI ÉTELAJÁNLÓ - GEMINI-AI 
     public function getAiAjanlas(string $igeny, array $kizartAllergenek = [], ?int $maxAr = null): array {
         $etelek = $this->getEtelek();
 
@@ -345,7 +345,7 @@ class DataRepository {
         if ($maxAr !== null && $maxAr > 0) {
             $feltetelek .= "\nMaximális ár ételenként: {$maxAr} Ft";
         }
-
+        // A prompt összeállítása a Gemini AI számára, amely tartalmazza a vendég igényét, a kerülendő allergéneket, a maximális árat és az étlapot JSON formátumban.
         $prompt = "Te egy magyar étterem kedves, barátságos, szakértő digitális pincére vagy. A napszaknak megfelelően köszöntsd a vendéget"
                 . "Csak az alábbi étlapról választhatsz 1-3 ételt a vendég kérése alapján. "
                 . "Szigorúan zárd ki azokat az ételeket, amelyek tartalmazzák a kerülendő allergéneket vagy túllépik a maximum megadott árat.\n\n"

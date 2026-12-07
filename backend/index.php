@@ -76,7 +76,7 @@ try {
             }
             break;
 
-        // 3. FOGLALÁSOK VÉGPONT (GET /foglalasok?status=...&datum=..., POST /foglalasok, PATCH /foglalasok/{id})
+        // 3. FOGLALÁSOK VÉGPONT 
         case 'foglalasok':
             if ($method === 'GET') {
                 $statusFilter = $_GET['status'] ?? $_GET['allapot'] ?? null;
