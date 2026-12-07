@@ -67,12 +67,10 @@ Etterem-AFP/
 │   ├── Rendszerterv.md                         # A program rendszerterve .md kiterjesztésben
 │   ├── FunkcionálisSpecifikacio.docx           # A program funkcionális specifikációi .docx kiterjesztésben
 │   └── FunkcionálisSpecifikacio.md             # A program funkcionális specifikációi .md kiterjesztésben
-├── testing/
-│   ├── EtteremBugriport.docx                   # A program bugriportjai .docx formátumban
-│   └── EtteremTesztelésiJegyzokonyv.docx       # A program tesztelési jegyzőkönyve .docx formátumban
-└── assets/
-    ├── css/                                    # Egyedi stíluslapok
-    └── js/                                     # Kliensoldali szkriptek (Fetch API, validáció)
+└── testing/
+    ├── EtteremBugriport.docx                   # A program bugriportjai .docx formátumban
+    └── EtteremTesztelésiJegyzokonyv.docx       # A program tesztelési jegyzőkönyve .docx formátumban
+
 ```
 
 ---
