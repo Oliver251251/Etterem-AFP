@@ -17,6 +17,11 @@ SET time_zone = "+00:00";
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
 /*!40101 SET NAMES utf8mb4 */;
 
+--SQL file az adatbázis létrehozásához alap adatokkal feltöltve.
+
+CREATE DATABASE IF NOT EXISTS restaurant_db
+
+
 --
 -- Database: `restaurant_db`
 --
