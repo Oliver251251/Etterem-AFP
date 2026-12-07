@@ -97,8 +97,29 @@ class DataRepository {
         return (int)$this->pdo->lastInsertId();
     }
 
-    // 2. FOGLALÁSOK 
-    public function getFoglalasok(): array {
+    // 2. FOGLALÁSOK (opcionális státusz és dátum szűréssel)
+    public function getFoglalasok(?string $status = null, ?string $datum = null): array {
+        $conditions = [];
+        $params = [];
+
+        if ($status !== null && trim($status) !== '') {
+            $normalizedStatus = match (mb_strtolower(trim($status))) {
+                'függőben', 'fuggoben', 'pending' => 'pending',
+                'visszaigazolva', 'confirmed'    => 'confirmed',
+                'lemondva', 'elutasítva', 'cancelled' => 'cancelled',
+                default => trim($status),
+            };
+            $conditions[] = 'status = ?';
+            $params[] = $normalizedStatus;
+        }
+
+        if ($datum !== null && trim($datum) !== '') {
+            $conditions[] = 'reservation_date = ?';
+            $params[] = trim($datum);
+        }
+
+        $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
+
         $sql = "SELECT 
                     id,
                     user_id,
@@ -117,8 +138,12 @@ class DataRepository {
                     END AS allapot,
                     status AS status_raw
                 FROM reservations 
+                {$whereClause}
                 ORDER BY reservation_date DESC, reservation_time ASC";
-        return $this->pdo->query($sql)->fetchAll();
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
     }
 
     public function addFoglalas(array $input): array {
