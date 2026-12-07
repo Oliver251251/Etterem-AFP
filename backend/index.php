@@ -17,16 +17,28 @@ try {
     $method = $_SERVER['REQUEST_METHOD'];
 
     $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-    $uriParts = array_values(array_filter(explode('/', trim($uri, '/')), fn($p) => $p !== '' && $p !== 'index.php'));
-    $apiIndex = array_search('api', $uriParts);
+    $scriptName = $_SERVER['SCRIPT_NAME'];
 
-    $resource = $apiIndex !== false ? ($uriParts[$apiIndex + 1] ?? '') : ($uriParts[0] ?? '');
-    $id = ($apiIndex !== false && isset($uriParts[$apiIndex + 2])) ? (int)$uriParts[$apiIndex + 2] : null;
+    if (str_starts_with($uri, $scriptName)) {
+        $path = substr($uri, strlen($scriptName));
+    } elseif (str_starts_with($uri, dirname($scriptName))) {
+        $path = substr($uri, strlen(dirname($scriptName)));
+    } else {
+        $path = $uri;
+    }
+
+    $uriParts = array_values(array_filter(
+        explode('/', trim($path, '/')),
+        fn($p) => $p !== '' && $p !== 'index.php' && $p !== 'api'
+    ));
+
+    $resource = $uriParts[0] ?? '';
+    $id = isset($uriParts[1]) ? (int)$uriParts[1] : null;
 
     $body = json_decode(file_get_contents('php://input'), true) ?? $_POST;
 
     switch ($resource) {
-        // 1. ÉTELEK VÉGPONT (GET /api/etelek, POST /api/etelek)
+        // 1. ÉTELEK VÉGPONT (GET /etelek, POST /etelek)
         case 'etelek':
             if ($method === 'GET') {
                 echo json_encode(['status' => 'success', 'data' => $repo->getEtelek()]);
@@ -55,7 +67,7 @@ try {
             }
             break;
 
-        // 2. KATEGÓRIÁK VÉGPONT (GET /api/kategoriak)
+        // 2. KATEGÓRIÁK VÉGPONT (GET /kategoriak)
         case 'kategoriak':
             if ($method === 'GET') {
                 echo json_encode(['status' => 'success', 'data' => $repo->getKategoriak()]);
@@ -64,7 +76,7 @@ try {
             }
             break;
 
-        // 3. FOGLALÁSOK VÉGPONT (GET /api/foglalasok, POST /api/foglalasok, PATCH /api/foglalasok/{id})
+        // 3. FOGLALÁSOK VÉGPONT (GET /foglalasok, POST /foglalasok, PATCH /foglalasok/{id})
         case 'foglalasok':
             if ($method === 'GET') {
                 echo json_encode(['status' => 'success', 'data' => $repo->getFoglalasok()]);
@@ -111,7 +123,7 @@ try {
             }
             break;
 
-        // 4. STATISZTIKÁK VÉGPONT (GET /api/statisztikak)
+        // 4. STATISZTIKÁK VÉGPONT (GET /statisztikak)
         case 'statisztikak':
             if ($method === 'GET') {
                 echo json_encode(['status' => 'success', 'data' => $repo->getStatisztikak()]);
@@ -120,7 +132,7 @@ try {
             }
             break;
 
-        // 5. BEJELENTKEZÉS VÉGPONT (POST /api/login)
+        // 5. BEJELENTKEZÉS VÉGPONT (POST /login)
         case 'login':
             if ($method === 'POST') {
                 $email    = trim($body['email'] ?? '');
@@ -164,7 +176,7 @@ try {
             }
             break;
 
-        // 6. REGISZTRÁCIÓ VÉGPONT (POST /api/register)
+        // 6. REGISZTRÁCIÓ VÉGPONT (POST /register)
         case 'register':
             if ($method === 'POST') {
                 $name     = trim($body['name'] ?? '');
@@ -208,7 +220,7 @@ try {
             }
             break;
 
-        // 7. AI ÉTELAJÁNLÓ VÉGPONT (POST /api/ajanlo)
+        // 7. AI ÉTELAJÁNLÓ VÉGPONT (POST /ajanlo)
         case 'ajanlo':
             if ($method === 'POST') {
                 $igeny      = trim($body['igeny'] ?? $body['prompt'] ?? $body['message'] ?? '');
