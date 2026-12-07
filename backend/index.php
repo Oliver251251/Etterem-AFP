@@ -76,10 +76,15 @@ try {
             }
             break;
 
-        // 3. FOGLALÁSOK VÉGPONT (GET /foglalasok, POST /foglalasok, PATCH /foglalasok/{id})
+        // 3. FOGLALÁSOK VÉGPONT (GET /foglalasok?status=...&datum=..., POST /foglalasok, PATCH /foglalasok/{id})
         case 'foglalasok':
             if ($method === 'GET') {
-                echo json_encode(['status' => 'success', 'data' => $repo->getFoglalasok()]);
+                $statusFilter = $_GET['status'] ?? $_GET['allapot'] ?? null;
+                $datumFilter  = $_GET['datum'] ?? $_GET['date'] ?? null;
+                echo json_encode([
+                    'status' => 'success',
+                    'data'   => $repo->getFoglalasok($statusFilter, $datumFilter)
+                ]);
             } elseif ($method === 'POST') {
                 $guestName = trim($body['guest_name'] ?? $body['vendeg_nev'] ?? '');
                 $email     = trim($body['email'] ?? $body['guest_email'] ?? '');
