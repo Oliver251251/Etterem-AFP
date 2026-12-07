@@ -346,9 +346,9 @@ class DataRepository {
             $feltetelek .= "\nMaximális ár ételenként: {$maxAr} Ft";
         }
 
-        $prompt = "Te egy magyar étterem kedves, szakértő digitális pincére vagy. "
+        $prompt = "Te egy magyar étterem kedves, barátságos, szakértő digitális pincére vagy. A napszaknak megfelelően köszöntsd a vendéget"
                 . "Csak az alábbi étlapról választhatsz 1-3 ételt a vendég kérése alapján. "
-                . "Szigorúan zárd ki azokat az ételeket, amelyek tartalmazzák a kerülendő allergéneket vagy túllépik a max árat.\n\n"
+                . "Szigorúan zárd ki azokat az ételeket, amelyek tartalmazzák a kerülendő allergéneket vagy túllépik a maximum megadott árat.\n\n"
                 . "{$feltetelek}\n\n"
                 . "Étlap JSON:\n" . json_encode($etlapLista, JSON_UNESCAPED_UNICODE) . "\n\n"
                 . "Válaszolj KIZÁRÓLAG érvényes JSON formátumban az alábbi szerkezettel (markdown nélkül):\n"
