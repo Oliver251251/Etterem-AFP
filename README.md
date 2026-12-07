@@ -40,7 +40,7 @@ Modern, reszponzív kliens-szerver architektúrára épülő éttermi webalkalma
 
 ## 🛠️ Technológiai stack
 
-* **Frontend:** HTML5, CSS3, Bootstrap 5 (Mobile-First reszponzív kialakítás), Natív JavaScript (ES6+, Fetch API)
+* **Frontend:** HTML, CSS, Bootstrap 5 (Mobile-First reszponzív kialakítás), JavaScript (AI chat kinézet, lenyitható étlap, Fetch API)
 * **Backend:** PHP 8.x (PDO adatbázis-illesztő, cURL, Session-alapú RBAC)
 * **Adatbázis:** MySQL 8.0 (`InnoDB` tárolómotor, `utf8mb4_hungarian_ci` karakterkódolás, 3NF normalizált séma)
 * **AI Integráció:** Külső LLM REST API (pl. OpenAI API / Google Gemini API) szerveroldali PHP proxy-n keresztül
