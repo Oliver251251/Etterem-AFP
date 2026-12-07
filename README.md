@@ -51,29 +51,28 @@ Modern, reszponzív kliens-szerver architektúrára épülő éttermi webalkalma
 
 ```text
 Etterem-AFP/
-├── index.html                 # Főoldal (bemutatkozás, kiemelt fogások, AI segítő belépési pont)
-├── admin.html                 # Admin felület tulajdonosoknak az étlap módosítására, új ételek felvitelére
-├── script.js                 # A frontend működéséhez szükséges script file
-├── style.css                 # A frontend designhoz szükséges 
-├── script.js	#Api működéséhez szükséges script
-├── etteremAdatbazis.sql #Az adatbázis létrehozásához szükséges .sql dump
+├── index.html                                  # Főoldal (bemutatkozás, kiemelt fogások, AI segítő belépési pont)
+├── admin.html                                  # Admin felület tulajdonosoknak az étlap módosítására, új ételek felvitelére
+├── script.js                                   # A frontend működéséhez szükséges script file
+├── style.css                                   # A frontend designhoz szükséges
+├── script.js                                   # API működéséhez szükséges script
+├── etteremAdatbazis.sql                        # Az adatbázis létrehozásához szükséges .sql dump
 ├── api/
-│   ├── DataRepositroy.php     		# Az adatbázishoz való csatlakozás
-│   ├── index.php        	   # API végpontok
-│   ├── storage.json        	   # #A php backend müködéséhez szükséges file
-│	└── .htaccess		#A php backend müködéséhez szükséges config file
+│   ├── DataRepositroy.php                      # Az adatbázishoz való csatlakozás
+│   ├── index.php                               # API végpontok
+│   ├── storage.json                            # A php backend működéséhez szükséges file
+│   └── .htaccess                               # A php backend működéséhez szükséges config file
 ├── documents/
-│   ├── Rendszerterv.docx      # A program rendszerterve .docx kiterjesztésben
-│   ├── Rendszerterv.md        # A program rendszerterve .md kiterjesztésben
-│   ├── FunkcionálisSpecifikacio.docx # A program funkcionális specifikációi .docx kiterjesztésben
-│   └── FunkcionálisSpecifikacio.md # A program funkcionális specifikációi .md kiterjesztésben
+│   ├── Rendszerterv.docx                       # A program rendszerterve .docx kiterjesztésben
+│   ├── Rendszerterv.md                         # A program rendszerterve .md kiterjesztésben
+│   ├── FunkcionálisSpecifikacio.docx           # A program funkcionális specifikációi .docx kiterjesztésben
+│   └── FunkcionálisSpecifikacio.md             # A program funkcionális specifikációi .md kiterjesztésben
 ├── testing/
-│	├── EtteremBugriport.docx		# A program bugriportjai .docx formátumban
-│	└── EtteremTesztelésiJegyzokonyv.docx	# A program tesztelési jeygzőkönyve .docx formátumban.
-│
+│   ├── EtteremBugriport.docx                   # A program bugriportjai .docx formátumban
+│   └── EtteremTesztelésiJegyzokonyv.docx       # A program tesztelési jegyzőkönyve .docx formátumban
 └── assets/
-    ├── css/                   		# Egyedi stíluslapok
-    └── js/                    		# Kliensoldali szkriptek (Fetch API, validáció)
+    ├── css/                                    # Egyedi stíluslapok
+    └── js/                                     # Kliensoldali szkriptek (Fetch API, validáció)
 ```
 
 ---
