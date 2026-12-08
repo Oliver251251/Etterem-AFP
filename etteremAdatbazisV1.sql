@@ -92,11 +92,38 @@ CREATE TABLE `dishes` (
 --
 
 INSERT INTO `dishes` (`id`, `category_id`, `name`, `description`, `price`, `image_url`, `dietary_tags`, `is_available`) VALUES
-(1, 1, 'Grillezett kecskesajt friss salátaágyon', 'Mézes-diós öntettel, rukkolával és pirított magvakkal tálalt kézműves kecskesajt.', 2890.00, 'assets/img/dishes/kecskesajt.jpg', 'vegetarian,gluten-free', 1),
-(2, 2, 'Sütőtök krémleves pirított tökmaggal', 'Kókusztejjel selymesített, fűszeres sült sütőtök krémleves hidegen sajtolt tökmagolajjal.', 2190.00, 'assets/img/dishes/sutotok_leves.jpg', 'vegan,gluten-free,lactose-free', 1),
-(3, 3, 'Ropogós kacsacomb párolt lilakáposztával', 'Lassan sült kacsacomb hagymás törtburgonyával és vörösboros aszalt szilvás lilakáposztával.', 5490.00, 'assets/img/dishes/kacsacomb.jpg', 'gluten-free,lactose-free', 1),
-(4, 4, 'Belga étcsokoládés brownie', 'Selymes étcsokoládés sütemény vaníliafagylalttal és erdei gyümölcs raguval.', 2390.00, 'assets/img/dishes/brownie.jpg', 'vegetarian', 1);
-
+(1, 1, 'Grillezett kecskesajt friss salátaágyon', 'Mézes-diós öntettel, rukkolával és pirított magvakkal tálalt kézműves kecskesajt. Becsült energia: ~420 kcal.', 2890.00, 'assets/img/dishes/kecskesajt.jpg', 'vegetarian,gluten-free', 1),
+(2, 2, 'Sütőtök krémleves pirított tökmaggal', 'Kókusztejjel selymesített, fűszeres sült sütőtök krémleves hidegen sajtolt tökmagolajjal. Becsült energia: ~280 kcal.', 2190.00, 'assets/img/dishes/sutotok_leves.jpg', 'vegan,gluten-free,lactose-free', 1),
+(3, 3, 'Ropogós kacsacomb párolt lilakáposztával', 'Lassan sült kacsacomb hagymás törtburgonyával és vörösboros aszalt szilvás lilakáposztával. Becsült energia: ~740 kcal.', 5490.00, 'assets/img/dishes/kacsacomb.jpg', 'gluten-free,lactose-free', 1),
+(4, 4, 'Belga étcsokoládés brownie', 'Selymes étcsokoládés sütemény vaníliafagylalttal és erdei gyümölcs raguval. Becsült energia: ~490 kcal.', 2390.00, 'assets/img/dishes/brownie.jpg', 'vegetarian', 1),
+(5, 3, 'Rántott csirkemell', 'Aranybarnára sült, ropogós panírú csirkemellfilé. Becsült energia: ~520 kcal.', 2800.00, NULL, NULL, 1),
+(6, 3, 'Grillezett csirkemell', 'Roston sült, fűszeres, szaftos csirkemellfilé. Becsült energia: ~340 kcal.', 3200.00, NULL, 'gluten-free,lactose-free', 1),
+(7, 3, 'Rántott sertésszelet', 'Hagyományos módon, ropogós bundában sült sertéskaraj. Becsült energia: ~610 kcal.', 3000.00, NULL, NULL, 1),
+(8, 3, 'Sült hekk', 'Fűszeres lisztben forgatott, ropogósra sütött tengeri hekkfilé. Becsült energia: ~390 kcal.', 3500.00, NULL, 'lactose-free', 1),
+(9, 3, 'Marhapörkölt', 'Vörösboros, lassan főzött, gazdag szaftos marhapörkölt. Becsült energia: ~660 kcal.', 4200.00, NULL, 'gluten-free,lactose-free', 1),
+(10, 3, 'Vegetáriánus tészta', 'Friss zöldségekkel és fűszeres paradicsomszósszal készült tésztaétel. Becsült energia: ~470 kcal.', 2700.00, NULL, 'vegetarian', 1),
+(11, 5, 'Görög saláta', 'Friss paradicsom, uborka, lilahagyma, olívabogyó és fetasajt olívaolajjal. Becsült energia: ~290 kcal.', 2200.00, NULL, 'vegetarian,gluten-free', 1),
+(12, 5, 'Cézársaláta', 'Ropogós római saláta cézár öntettel, parmezánnal és pirított krutonnal. Becsült energia: ~410 kcal.', 2800.00, NULL, NULL, 1),
+(13, 5, 'Friss kerti saláta', 'Könnyű, ropogós idényzöldségekből álló vegyes saláta. Becsült energia: ~140 kcal.', 1600.00, NULL, 'vegan,gluten-free,lactose-free', 1),
+(14, 5, 'Csirkés saláta', 'Friss vegyes salátaágyon tálalt roston sült csirkemellcsíkok. Becsült energia: ~360 kcal.', 2900.00, NULL, 'gluten-free,lactose-free', 1),
+(15, 4, 'Somlói galuska', 'Klasszikus piskótás, diós, rumos-csokoládés desszert tejszínhabbal. Becsült energia: ~460 kcal.', 1800.00, NULL, 'vegetarian', 1),
+(16, 4, 'Gundel palacsinta', 'Diós-mazsolás töltelékű palacsinta gazdag étcsokoládé-öntettel. Becsült energia: ~490 kcal.', 2200.00, NULL, 'vegetarian', 1),
+(17, 4, 'Nutellás palacsinta', 'Mogyorókrémmel töltött friss palacsinta. Becsült energia: ~390 kcal.', 1400.00, NULL, 'vegetarian', 1),
+(18, 4, 'Csokoládétorta', 'Krémes, gazdag csokoládés tortaszelet. Becsült energia: ~470 kcal.', 1900.00, NULL, 'vegetarian', 1),
+(19, 4, 'Fagylaltkehely', 'Háromgombócos hűsítő fagylaltkehely gyümölcsökkel és tejszínhabbal. Becsült energia: ~320 kcal.', 2000.00, NULL, 'vegetarian,gluten-free', 1),
+(20, 6, 'Ásványvíz', 'Szénsavas vagy szénsavmentes ásványvíz. Becsült energia: 0 kcal.', 500.00, NULL, 'vegan,gluten-free,lactose-free', 1),
+(21, 6, 'Cola', 'Hűtött szénsavas kóla üdítőital. Becsült energia: ~140 kcal.', 700.00, NULL, 'vegan,gluten-free,lactose-free', 1),
+(22, 6, 'Házi limonádé', 'Frissen facsart citromléből készült hűsítő limonádé. Becsült energia: ~90 kcal.', 1200.00, NULL, 'vegan,gluten-free,lactose-free', 1),
+(23, 6, 'Kávé', 'Frissen főzött olasz eszpresszó kávé. Becsült energia: ~10 kcal.', 600.00, NULL, 'vegan,gluten-free,lactose-free', 1),
+(24, 6, 'Tea', 'Választható fekete, zöld vagy gyümölcstea. Becsült energia: ~5 kcal.', 700.00, NULL, 'vegan,gluten-free,lactose-free', 1),
+(25, 2, 'Húsleves', 'Gazdag, lassan főtt húsleves zöldségekkel és finommetélttel. Becsült energia: ~220 kcal.', 1600.00, NULL, 'lactose-free', 1),
+(26, 2, 'Gulyásleves', 'Tartalmas magyaros marhagulyás burgonyával és csipetkével. Becsült energia: ~430 kcal.', 2500.00, NULL, 'lactose-free', 1),
+(27, 2, 'Gombakrémleves', 'Selymes, fűszeres csiperkegomba krémleves. Becsült energia: ~260 kcal.', 1700.00, NULL, 'vegetarian,gluten-free', 1),
+(28, 2, 'Hagymakrémleves', 'Karakteres, pirított hagymás krémleves. Becsült energia: ~270 kcal.', 1800.00, NULL, 'vegetarian,gluten-free', 1),
+(29, 7, 'Hidegtál', 'Válogatott felvágottakból, sajtokból és friss zöldségekből álló hidegtál. Becsült energia: ~750 kcal.', 3500.00, NULL, 'gluten-free', 1),
+(30, 7, 'Rántott vegyes tál', 'Rántott csirkemell, sertésszelet és rántott sajt vegyes tálon. Becsült energia: ~1150 kcal.', 5500.00, NULL, NULL, 1),
+(31, 7, 'Grilltál', 'Roston sült húsokból és grillezett zöldségekből álló bőségtál. Becsült energia: ~950 kcal.', 6500.00, NULL, 'gluten-free,lactose-free', 1),
+(32, 7, 'Családi tál (4 személyes)', 'Nagy adagú, négy személyre szóló vegyes sültestál. Becsült energia: ~2400 kcal.', 10000.00, NULL, NULL, 1);
 -- --------------------------------------------------------
 
 --
