@@ -9,13 +9,26 @@ class DataRepository {
     private string $dbPass = '';
 
     // INGYENES GOOGLE GEMINI API KULCS (https://aistudio.google.com/apikey)
-    private string $geminiApiKey = '';
+   private string $geminiApiKey = '';
+
+private string $geminiApiKey = '';
 
     private int $osszesAsztal = 20;
 
     private PDO $pdo;
 
     public function __construct() {
+        $envKey = getenv('GEMINI_API_KEY') ?: ($_ENV['GEMINI_API_KEY'] ?? '');
+        if ($envKey !== '') {
+            $this->geminiApiKey = $envKey;
+        } else {
+            $localConfig = __DIR__ . '/config.local.php';
+            if (file_exists($localConfig)) {
+                $cfg = require $localConfig;
+                $this->geminiApiKey = (string)($cfg['gemini_api_key'] ?? '');
+            }
+        }
+
         $dsn = "mysql:host={$this->dbHost};dbname={$this->dbName};charset=utf8mb4";
         $this->pdo = new PDO($dsn, $this->dbUser, $this->dbPass, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -346,15 +359,17 @@ class DataRepository {
             $feltetelek .= "\nMaximális ár ételenként: {$maxAr} Ft";
         }
         // A prompt összeállítása a Gemini AI számára, amely tartalmazza a vendég igényét, a kerülendő allergéneket, a maximális árat és az étlapot JSON formátumban.
-        $prompt = "Te egy magyar étterem kedves, barátságos, szakértő digitális pincére vagy. A napszaknak megfelelően köszöntsd a vendéget"
-                . "Csak az alábbi étlapról választhatsz 1-3 ételt a vendég kérése alapján. "
-                . "Szigorúan zárd ki azokat az ételeket, amelyek tartalmazzák a kerülendő allergéneket vagy túllépik a maximum megadott árat.\n\n"
+        $prompt = "Te egy magyar étterem kedves, barátságos, szakértő digitális pincére vagy. A napszaknak megfelelően köszöntsd a vendéget. "
+                . "Ha a vendég azt kérdezi, mennyi kalóriát érdemes vagy szeretne fogyasztani, adj rövid, érthető tájékoztatást a napi/étkezésenkénti kalóriakeretről, majd ajánlj 1-3 ételt az étlapról. "
+                . "Ha kalóriakorlátot ad meg (pl. '500 kalória alatt', 'max 600 kcal'), csak olyan ételeket válassz, amelyek reálisan beleférnek ebbe a keretbe. "
+                . "Ha a vendég teljesen másról kérdez, ami nem kapcsolódik az étteremhez, az ételekhez, az italokhoz, az allergénekhez, az árakhoz vagy a kalóriákhoz, udvariasan jelezd, hogy erre nem tudsz válaszolni, és az ajanlott_ids legyen []. "
+                . "Csak az alábbi étlapról választhatsz, és szigorúan zárd ki a kerülendő allergéneket vagy a maximum árat túllépő ételeket.\n\n"
                 . "{$feltetelek}\n\n"
                 . "Étlap JSON:\n" . json_encode($etlapLista, JSON_UNESCAPED_UNICODE) . "\n\n"
                 . "Válaszolj KIZÁRÓLAG érvényes JSON formátumban az alábbi szerkezettel (markdown nélkül):\n"
-                . '{"uzenet": "Barátságos magyar nyelvű ajánló szöveg", "ajanlott_ids": [1, 2]}';
+                . '{"uzenet": "Barátságos magyar nyelvű válasz", "ajanlott_ids": [1, 2]}';
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" . urlencode($this->geminiApiKey);
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" . urlencode($this->geminiApiKey);
 
         $payload = json_encode([
             'contents' => [
@@ -380,8 +395,9 @@ class DataRepository {
         curl_close($ch);
 
         if ($httpCode !== 200 || !$response) {
-            return null;
-        }
+        error_log("Gemini HTTP {$httpCode}: " . ($response ?: curl_error($ch)));
+        return null;
+    }
 
         $decoded = json_decode($response, true);
         $rawText = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
@@ -405,6 +421,32 @@ class DataRepository {
         $keresoSzoveg = mb_strtolower(trim($igeny));
         $kizartLower  = array_map(fn($a) => mb_strtolower(trim($a)), $kizartAllergenek);
 
+        $relevansKulcsszavak = [
+            'étel', 'etel', 'étlap', 'etlap', 'ajánl', 'ajanl', 'enni', 'eszik', 'főétel', 'foetel',
+            'előétel', 'eloetel', 'leves', 'desszert', 'ital', 'saláta', 'salata',
+            'kalóri', 'kalori', 'kcal', 'diéta', 'dieta', 'könnyű', 'konnyu', 'fogyás', 'fogyas',
+            'allergén', 'allergen', 'glutén', 'gluten', 'laktóz', 'laktoz', 'tej', 'tojás', 'tojas', 'dió', 'dio',
+            'ár', 'ar', 'ft', 'forint', 'olcsó', 'olcso', 'szia', 'hello', 'sziasztok'
+        ];
+
+        $vanRelevansSzo = false;
+        if ($keresoSzoveg !== '') {
+            foreach ($relevansKulcsszavak as $kulcsszo) {
+                if (str_contains($keresoSzoveg, $kulcsszo)) {
+                    $vanRelevansSzo = true;
+                    break;
+                }
+            }
+        }
+
+        if ($keresoSzoveg !== '' && !$vanRelevansSzo && empty($kizartAllergenek) && ($maxAr === null || $maxAr <= 0)) {
+            return [
+                'forras'   => 'local-guard',
+                'uzenet'   => 'Erre a kérdésre sajnos nem tudok válaszolni. Csak az étlapunkkal, az ételekkel, az allergénekkel, az árakkal és a kalóriákkal kapcsolatban tudok segíteni.',
+                'ajanlott' => []
+            ];
+        }
+
         $szurt = array_filter($etelek, function ($etel) use ($kizartLower, $maxAr) {
             if ($maxAr !== null && $maxAr > 0 && (int)$etel['ar'] > $maxAr) {
                 return false;
@@ -420,15 +462,40 @@ class DataRepository {
             return true;
         });
 
+        $kaloriaKerdes = str_contains($keresoSzoveg, 'kalóri')
+            || str_contains($keresoSzoveg, 'kalori')
+            || str_contains($keresoSzoveg, 'kcal');
+
+        $alacsonyKaloria = str_contains($keresoSzoveg, 'kevés')
+            || str_contains($keresoSzoveg, 'alacsony')
+            || str_contains($keresoSzoveg, 'könnyű')
+            || str_contains($keresoSzoveg, 'konnyu')
+            || str_contains($keresoSzoveg, 'fogyás')
+            || str_contains($keresoSzoveg, 'fogyas');
+
         $pontozott = [];
         foreach ($szurt as $etel) {
             $pont = 0;
+            $kat = mb_strtolower($etel['kategoria'] ?? '');
             $szoveg = mb_strtolower(
                 ($etel['nev'] ?? '') . ' ' .
-                ($etel['kategoria'] ?? '') . ' ' .
+                $kat . ' ' .
                 ($etel['leiras'] ?? '') . ' ' .
                 ($etel['dietas_cimkek'] ?? '')
             );
+
+            $becsultKcal = match (true) {
+                str_contains($kat, 'előétel') || str_contains($kat, 'eloetel') || str_contains($kat, 'leves') => 280,
+                str_contains($kat, 'desszert') => 450,
+                str_contains($kat, 'ital') => 120,
+                default => 620,
+            };
+
+            $etel['becsult_kcal'] = $becsultKcal;
+
+            if ($alacsonyKaloria) {
+                $pont += max(0, 1000 - $becsultKcal) / 50;
+            }
 
             if ($keresoSzoveg !== '') {
                 $szavak = preg_split('/\s+/', $keresoSzoveg);
@@ -444,9 +511,13 @@ class DataRepository {
         usort($pontozott, fn($a, $b) => $b['pont'] <=> $a['pont']);
         $topEtelek = array_map(fn($item) => $item['etel'], array_slice($pontozott, 0, 3));
 
-        $uzenet = empty($topEtelek)
-            ? 'Sajnos a megadott szűrőknek megfelelő ételt nem találtunk az étlapon.'
-            : 'Az igényeid alapján ezeket az ételeket ajánljuk az étlapunkról:';
+        if ($kaloriaKerdes) {
+            $uzenet = 'Általános irányelvként egy átlagos felnőtt napi energiaszükséglete kb. 2000 kcal (nőknél gyakran ~1800–2000 kcal, férfiaknál ~2200–2500 kcal, életkortól és mozgástól függően). Egy étkezésre kb. 400–700 kcal szokott reális lenni. Az étlapunkról ezeket érdemes megnézned:';
+        } elseif (empty($topEtelek)) {
+            $uzenet = 'Sajnos a megadott szűrőknek megfelelő ételt nem találtunk az étlapon.';
+        } else {
+            $uzenet = 'Az igényeid alapján ezeket az ételeket ajánljuk az étlapunkról:';
+        }
 
         return [
             'forras'   => 'local-smart',
